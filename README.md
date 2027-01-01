@@ -38,6 +38,6 @@ Pour initialiser un nouveau projet, créer un utilisateur Authentication et un d
 
 ## Demander un compte étudiant
 
-Sur la page de connexion, choisir **Créer un compte**, saisir son nom, son adresse e-mail et un mot de passe de 12 à 128 caractères, puis confirmer le mot de passe. Le compte ne donne aucun accès aux séances tant que l’administration ne l’a pas approuvé. La version Firebase et la version locale restent indépendantes.
+Sur la page de connexion, choisir **Créer un compte**, saisir son nom, son adresse e-mail et un mot de passe de 8 à 128 caractères, puis confirmer le mot de passe. Le compte ne donne aucun accès aux séances tant que l’administration ne l’a pas approuvé. La version Firebase et la version locale restent indépendantes.
 
 Dans **Comptes → Demandes d’inscription → Examiner**, vérifier l’identité du demandeur auprès de l’établissement avant de sélectionner un groupe existant et de cliquer sur **Valider le compte**. Une demande peut aussi être refusée. L’application ne vérifie pas automatiquement la propriété de l’adresse e-mail et n’envoie pas de notification de validation. Sur le site de démonstration, utiliser uniquement des données fictives.

@@ -67,9 +67,9 @@ test('Recette HTTP sur base vierge',async t=>{
  for(let i=0;i<5;i++)await wrong('point',{code:'000000'},403)
  for(let i=0;i<4;i++)await wrong('point',{code:'000000'},403)
  await wrong('point',{code:'000000'},429)
- const visitor=client(),details={email:'nouveau@example.org',name:'Nouvel étudiant',password}
+ const visitor=client(),details={email:'nouveau@example.org',name:'Nouvel étudiant',password:randomUUID().slice(0,8)}
  await visitor('register',{...details,role:'admin'},403)
- await visitor('register',{...details,password:'court'},403)
+ await visitor('register',{...details,password:randomUUID().slice(0,7)},403)
  await visitor('register',details)
  await visitor('register',details,403)
  await visitor('login',details,403)

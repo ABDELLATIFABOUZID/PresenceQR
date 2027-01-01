@@ -24,7 +24,7 @@ function add(name,email,role,grp,modules,p,initial=1){
 const demo=process.argv.includes('--demo')
 if(!one('select id from users')){
  const p=process.env.ADMIN_PASSWORD||(demo?token().slice(0,16):'')
- if(p.length<12)throw Error('Définir ADMIN_PASSWORD (12 caractères minimum) ou lancer avec --demo')
+ if(p.length<8)throw Error('Définir ADMIN_PASSWORD (8 caractères minimum) ou lancer avec --demo')
  db.exec('BEGIN')
  add('Administration','admin@ecole.ma','admin','','',p,+!demo)
  if(demo){
@@ -58,7 +58,7 @@ function assign(role,grp,modules){
  check(role==='etudiant'?valid('grp',grp):grp==='','Groupe incorrect')
  check(typeof modules==='string'&&(!modules||role==='enseignant'&&modules.split('|').every(m=>valid('module',m))),'Modules incorrects')
 }
-function password(p){check(typeof p==='string'&&p.length>=12&&p.length<=128,'Choisissez entre 12 et 128 caractères')}
+function password(p){check(typeof p==='string'&&p.length>=8&&p.length<=128,'Choisissez entre 8 et 128 caractères')}
 const safe=({hash,...u})=>u
 function api(a,b,req,res){
  const now=Date.now(),key=req.headers.cookie?.match(/(?:^|; *)pq=([a-f0-9]+)/)?.[1],session=auth.get(key)

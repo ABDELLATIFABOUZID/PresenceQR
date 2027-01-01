@@ -64,8 +64,8 @@ function writeLog(batch,u,action,subject,before,after){
  batch.set(doc(list('audit')),{actor:u.id,name:u.name,action,subject,at:now(),before:JSON.stringify(before),after:JSON.stringify(after)})
 }
 async function run(a,b){
+ if(['register','password','import'].includes(a)&&(b.password.length<8||b.password.length>128))throw Error('Choisissez entre 8 et 128 caractères.')
  if(a==='register'){
-  if(b.password.length<12||b.password.length>128)throw Error('Choisissez entre 12 et 128 caractères.')
   await auth.authStateReady()
   if(auth.currentUser)throw Error('Déconnectez-vous avant de créer un compte.')
   try{
