@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "csv-parse": "6.1.0",
+    "jsdom": "26.1.0",
+    "qrcode-generator": "2.0.4",
+    "vue": "3.5.22"
+  },
+  "scripts": {
+    "start": "node server.mjs --demo",
+    "test": "node --test test.mjs",
+    "train": "node train.mjs"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  }
+}

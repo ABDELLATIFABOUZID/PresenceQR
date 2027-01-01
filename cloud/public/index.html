@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrésenceQR · ENSA Safi</title><link rel="stylesheet" href="/style.css"><script defer src="/vue.js"></script><script defer src="/jsqr.js"></script><script type="module" src="/main.mjs"></script>
+<div id="app" v-cloak>
+<header><div class="wrap flex"><strong class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 4h9v9H4zM23 4h9v9h-9zM4 23h9v9H4zM20 25l5 5 9-11"/></svg>Présence<span>QR</span></strong>
+<nav v-if="me&&!me.initial"><button v-for="m in menus" :class="{on:tab===m}" @click="go(m)">{{m}}</button></nav>
+<div class="right flex" v-if="me"><button v-if="!me.initial" class="ghost" @click="go('Profil')">{{me.name}}</button><button class="ghost" @click="act('logout')">Déconnexion</button></div><small v-else class="right">DÉMO FIREBASE · DONNÉES FICTIVES</small></div></header>
+<main class="wrap">
+<p class="bad" role="alert" v-if="!online||error">{{!online?'Serveur inaccessible • données non actualisées':error}}</p><p class="ok" role="status" v-if="info">{{info}}</p>
+<section v-if="!me" class="login">
+<aside><small>DÉMONSTRATION · PRÉSENCEQR</small><h1>La présence<br>en un <em>scan.</em></h1>
+<p>Un espace commun pour pointer, suivre les séances et consulter votre assiduité.</p>
+<svg class="art" viewBox="0 0 400 172" fill="none"><g stroke="#56dec6" stroke-width="2"><circle cx="204" cy="115" r="108" opacity=".2"/><circle cx="204" cy="115" r="84" opacity=".4"/><path d="M6 101h388" stroke-dasharray="3 7"/></g><g transform="rotate(-10 200 90)"><rect x="144" y="34" width="116" height="150" rx="18" fill="#fafafa"/><path stroke="#102c49" stroke-width="9" d="M168 59h21v21h-21zM214 59h21v21h-21zM168 105h21v21h-21zM210 100h12v15h17m-29 8v9m24-37v8"/><path stroke="#14c5ac" stroke-width="4" d="M124 91h156"/></g><circle fill="#59ebce" cx="259" cy="125" r="26"/><path stroke="#102c49" stroke-width="5" d="M245 124l10 10 18-19"/></svg></aside>
+<form @submit.prevent="act('login',{email,password})"><small>ACCÈS AU PORTAIL</small><h2>Connexion</h2><p>{{scan[1]?'Connectez-vous pour confirmer votre présence.':'Connectez-vous avec votre compte de démonstration Firebase.'}}</p>
+<label>Adresse e-mail<input required type="email" autocomplete="username" placeholder="prenom.nom@ecole.ma" v-model="email"></label>
+<label>Mot de passe<input required type="password" autocomplete="current-password" placeholder="Votre mot de passe" v-model="password"></label>
+<button :disabled="busy">Se connecter &nbsp; →</button><p class="hint">Démo uniquement · Utilisez des données fictives.</p></form></section>
+<template v-else>
+<form class="panel narrow" v-if="me.initial||tab==='Profil'" @submit.prevent="act('password',{old,password})"><small>{{me.role}} · {{me.grp}} {{me.email}}</small><h2>{{me.initial?'Remplacez votre mot de passe initial':'Mon profil'}}</h2>
+<label>Mot de passe actuel<input type="password" required v-model="old"></label><label>Nouveau mot de passe · 12 caractères minimum<input required type="password" minlength="12" v-model="password"></label><button>Changer le mot de passe</button></form>
+<template v-else-if="admin">
+<h1>{{tab}}</h1>
+<template v-if="tab==='Comptes'">
+<details class="panel"><summary>Importer des comptes CSV</summary><form @submit.prevent="act('import',{csv,password:initial})"><p>nom,email,groupe,role,modules • Séparez les modules par |. Utilisez un fichier par personne pour attribuer un mot de passe distinct.</p><input type="file" accept=".csv" required @change="file"><label>Mot de passe temporaire du lot<input type="password" required minlength="12" v-model="initial"></label><button>Importer</button><p v-for="line in report">{{line}}</p></form></details>
+<form v-if="edit" class="panel" @submit.prevent="act('account',{...edit,uid:edit.id})"><h2>{{edit.name}}</h2>
+<label>Rôle<select v-model="edit.role" @change="changeRole"><option>etudiant</option><option>enseignant</option><option>admin</option></select></label>
+<label v-if="edit.role==='etudiant'">Groupe<select required v-model="edit.grp"><option v-for="c in d.catalog.filter(x=>x.kind==='grp')">{{c.name}}</option></select></label>
+<label v-if="edit.role==='enseignant'">Modules séparés par |<input v-model="edit.modules"></label>
+<label>Accès<select v-model="edit.active"><option :value="1">Actif</option><option :value="0">Désactivé</option></select></label>
+<button>Enregistrer</button> <button type="button" class="ghost" @click="edit=null;reset=''">Annuler</button>
+<button type="button" class="ghost" @click="act('reset',{uid:edit.id})">Envoyer un e-mail de réinitialisation</button></form>
+<div v-else class="panel"><div class="row" v-for="u in d.users"><div><b>{{u.name}}</b><p>{{u.email}}</p></div><span>{{u.role}} · {{u.grp||u.modules}} {{u.active?'':'• Désactivé'}}</span><button v-if="u.id!==me.id" class="ghost" @click="edit={...u}">Gérer</button></div></div></template>
+<div v-if="tab==='Référentiel'" class="panel"><form @submit.prevent="act('catalog',{kind,name})"><label>Type<select v-model="kind"><option value="grp">Groupe</option><option value="module">Module</option></select></label><label>Nom<input required v-model="name"></label><button>Ajouter</button></form><p v-for="c in d.catalog">{{c.kind==='grp'?'Groupe':'Module'}} · {{c.name}}</p></div>
+<div v-if="tab==='Journal'" class="panel"><p v-if="!d.audit.length">Aucune modification.</p><details v-for="a in d.audit"><summary>{{date(a.at)}} · {{time(a.at)}} · {{a.name}} · {{a.action}} #{{a.subject}}</summary><p>Avant {{a.before}}</p><p>Après {{a.after}}</p></details></div>
+</template>
+<template v-else-if="teacher">
+<template v-if="tab==='Séances'&&!current"><div class="flex"><h1>Mes séances</h1><button class="right" @click="form.module=modules[0];form.grp=d.groups[0];form.start=localTime(d.now);form.end=localTime(d.now+5400000);go('Nouvelle')">＋ Nouvelle séance</button></div>
+<p>Pour afficher le QR code, créez une séance puis ouvrez l’appel à l’heure prévue.</p><div class="panel"><p v-if="!d.lessons.length">Créez votre première séance.</p>
+<div class="row" v-for="s in d.lessons"><div><b>{{s.module}}</b><p>{{s.grp}} · {{date(s.start)}} · {{time(s.start)}} – {{time(s.end)}}</p></div><span>{{s.phase}} · {{count(s)}} / {{s.rows.length}}</span><button class="ghost" @click="select(s.id)">Consulter →</button></div></div></template>
+<form class="panel narrow" v-if="tab==='Nouvelle'" @submit.prevent="create"><h2>Nouvelle séance</h2>
+<label>Module<select required v-model="form.module"><option v-for="m in modules">{{m}}</option></select></label>
+<label>Groupe<select required v-model="form.grp"><option v-for="g in d.groups">{{g}}</option></select></label>
+<label>Début<input required type="datetime-local" v-model="form.start"></label><label>Fin<input required type="datetime-local" v-model="form.end"></label>
+<label>Retard après (min)<input required type="number" min="0" v-model="form.delay"></label><label>Délai de grâce (min)<input type="number" required min="0" v-model="form.grace"></label><button>Créer la séance</button></form>
+<article v-if="current" v-for="s in [current]">
+<button class="ghost" @click="select(0)">← Mes séances</button><h1>{{s.module}}</h1><p>{{s.grp}} · {{date(s.start)}} · {{time(s.start)}} – {{time(s.end)}} · {{s.phase}}</p>
+<div class="flex"><button v-if="s.phase==='Prévue'" @click="act('open',{sid})">Ouvrir l’appel et afficher le QR</button><button v-if="s.phase==='Ouverte'" @click="act('close',{sid})">Clôturer l’appel</button><button class="ghost" @click="print">Imprimer / PDF</button></div>
+<div v-if="s.image&&online" class="panel center screen"><img :src="s.image" alt="QR de pointage"><h2>{{s.code}}</h2>Renouvellement dans {{Math.ceil((s.until-d.now)/1000)}} s</div>
+<div class="panel"><h2>{{count(s)}} / {{s.rows.length}} présents · {{s.rows.length-count(s)}} sans pointage</h2>
+<div class="row" v-for="r in s.rows"><div><b>{{r.name}}</b><p v-if="r.reason">{{r.reason}} · {{r.decision||'À examiner'}}</p><template v-if="r.reason&&!r.decision"><button v-for="c in ['Acceptée','Refusée']" @click="reason('decide',s,r.uid,c)">{{c}}</button></template></div><span>{{r.status}} · {{time(r.arrival)}}</span><button class="ghost" v-if="s.open" @click="manual(r)">{{r.arrival?'Retirer':'Ajouter'}}</button></div></div>
+<section class="panel screen"><h2>À surveiller</h2><p v-if="!d.curve">Modèle indisponible</p><template v-else>
+<label>Seuil de risque · {{threshold}} %<input type="range" step="5" v-model.number="threshold"></label>
+<p>Validation synthétique sur 600 cas · {{d.curve[threshold/5].tp}} absences détectées · {{d.curve[threshold/5].fp}} fausses alertes. Suggestions selon les présences récentes, les absences consécutives et le créneau. Aucune sanction automatique.</p>
+<p v-if="!s.rows.some(r=>r.risk>=threshold)">Aucune alerte ou historique insuffisant.</p><div v-for="r in s.rows.filter(r=>r.risk>=threshold)" class="row">{{r.name}} <b>{{r.risk}} %</b></div></template></section></article>
+<section v-if="tab==='Bilans'"><h1>Bilan · {{mod}}</h1><div class="panel"><label>Module<select v-model="mod"><option v-for="m in modules">{{m}}</option></select></label>
+<button @click="print">Imprimer / PDF</button><h2>Présence par séance</h2><p v-if="!history.length">Aucune séance close.</p>
+<div v-for="s in history" class="row">{{date(s.start)}} · {{s.grp}} <progress :value="count(s)" :max="s.rows.length||1"></progress>{{pct(count(s),s.rows.length)}} %</div>
+<label>Seuil d’assiduité (%)<input type="number" min="0" max="100" v-model="min"></label>
+<div class="row" v-for="v in summary">{{v.name}} <b>{{v.p}} / {{v.n}} · {{v.rate}} % {{v.rate<min?'• Sous le seuil':''}}</b></div></div></section>
+</template>
+<template v-else>
+<section class="panel narrow" v-if="tab==='Pointage'"><small>{{me.grp}} · {{me.name}}</small><h2>Pointer ma présence</h2>
+<template v-if="scan[1]"><p>{{target?.module||'Séance inaccessible'}} · {{target?.phase}}</p><button :disabled="target?.phase!=='Ouverte'||!!target?.arrival" @click="act('point',{sid:target.id,code:scan[1]})">{{target?.arrival?'Déjà enregistré':'Confirmer ma présence'}}</button> <button class="ghost" @click="clearScan">Saisir un code</button></template>
+<form v-else @submit.prevent="act('point',{code})"><button class="scan" type="button" @click="camera?stopCamera():cameraStart()">{{camera?"Fermer la caméra":"Scanner le QR code"}}</button><video v-if="camera" ref="preview" playsinline muted autoplay></video><p>Visez le QR projeté par votre enseignant ou entrez le code à six chiffres.</p><p v-for="s in d.lessons.filter(x=>x.phase==='Ouverte')">{{s.module}} · {{s.status}}</p>
+<label>Code affiché par l’enseignant<input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 chiffres" v-model="code"></label><button>Confirmer ma présence</button></form></section>
+<section v-else class="panel"><h2>Mon historique</h2><p v-if="!d.lessons.length">Aucune séance.</p><div class="row" v-for="s in d.lessons"><div><b>{{s.module}}</b><p>{{date(s.start)}} · {{time(s.start)}}</p><p v-if="s.reason">{{s.reason}} · {{s.decision||'En examen'}}</p></div>{{s.status}} · {{time(s.arrival)}}<button v-if="s.status==='Absent'&&!s.reason" @click="reason('justify',s)">Justifier</button></div></section>
+</template></template></main></div></html>

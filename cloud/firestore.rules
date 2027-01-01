@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function uid(){return request.auth.uid;}
+  function user(){return get(/databases/$(database)/documents/users/$(uid())).data;}
+  function active(){return request.auth!=null && user().active==1;}
+  function admin(){return active() && user().role=='admin';}
+  function teacher(){return active() && user().role=='enseignant';}
+  function student(){return active() && user().role=='etudiant';}
+  function lesson(id){return get(/databases/$(database)/documents/lessons/$(id)).data;}
+  function owner(s){return teacher() && s.owner==uid();}
+  function member(s){return student() && s.grp==user().grp;}
+  function now(){return request.time.toMillis();}
+  function live(s){return s.open && !s.closed && now()>=s.start && now()<s.end+60000*s.grace;}
+  function data(){return request.resource.data;}
+  function only(fields){return data().diff(resource.data).affectedKeys().hasOnly(fields);}
+  match /users/{id}{
+   allow read: if request.auth!=null && (uid()==id || admin() || (teacher() && resource.data.role=='etudiant'));
+   allow create: if admin() && uid()!=id && data().role in ['etudiant','enseignant','admin'];
+   allow update: if admin() && uid()!=id && only(['active','grp','modules','role']) && data().role in ['etudiant','enseignant','admin'];
+  }
+  match /catalog/{id}{
+   allow read: if admin() || teacher();
+   allow create: if admin() && data().kind in ['module','grp'] && data().name.size()>0;
+  }
+  match /lessons/{id}{
+   allow read: if owner(resource.data)||member(resource.data);
+   allow create: if owner(data()) && data().module in user().modules.split('[|]') && data().module!=''
+     && get(/databases/$(database)/documents/catalog/$(data().groupId)).data.name==data().grp
+     && get(/databases/$(database)/documents/catalog/$(data().groupId)).data.kind=='grp'
+     && data().open==false && data().closed==false && data().start is int && data().end is int
+     && data().end>data().start && data().end>now() && data().grace>=0 && data().grace<=1440 && data().delay>=0;
+   allow update: if owner(resource.data) && !resource.data.closed && (
+     (only(['open']) && !resource.data.open && live(data())) ||
+     (only(['closed']) && resource.data.open && data().closed==true));
+  }
+  match /codes/{id}{
+   allow get: if owner(lesson(id));
+   allow create,update: if owner(lesson(id)) && live(lesson(id)) && data().at==request.time && data().code.matches('[0-9]{6}') && data().secret.size()==36;
+  }
+  function validCode(id,proof){
+   let c=get(/databases/$(database)/documents/codes/$(id)).data;
+   return request.time<c.at+duration.value(60,'s') && (proof==c.code || proof==c.secret);
+  }
+  match /marks/{id}{
+   allow read: if (student() && resource.data.uid==uid()) || (teacher() && resource.data.owner==uid());
+   function valid(){
+    let s=lesson(data().sid);
+    return id==data().sid+'_'+data().uid && data().owner==s.owner && (
+     (member(s) && data().uid==uid() && (
+       (live(s) && data().arrival==request.time && validCode(data().sid,data().proof) && data().keys().hasOnly(['uid','sid','owner','arrival','proof'])) ||
+       ((s.closed || now()>=s.end+s.grace*60000) && data().reason.size()>0 && data().reason.size()<=500 && data().keys().hasOnly(['uid','sid','owner','reason']))
+     )) ||
+     (owner(s) && s.open && data().arrival==request.time && get(/databases/$(database)/documents/users/$(data().uid)).data.grp==s.grp));
+   }
+   allow create: if valid();
+   allow update: if owner(lesson(resource.data.sid)) && (
+    (only(['decision']) && 'reason' in resource.data && !('decision' in resource.data) && data().decision.size()<=550) ||
+    (only(['arrival','reason','decision','proof']) && (data().arrival==null || data().arrival==request.time)));
+  }
+  match /audit/{id}{
+   allow read: if admin();
+   allow create: if (admin()||teacher()) && data().actor==uid() && data().at==request.time;
+  }
+ }
+}

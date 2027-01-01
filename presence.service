@@ -1,0 +1,19 @@
+[Unit]
+Description=PrésenceQR
+After=network-online.target
+Wants=network-online.target
+[Service]
+WorkingDirectory=/opt/presence
+User=presence
+Group=presence
+EnvironmentFile=/etc/presence.conf
+ExecStart=/usr/bin/node /opt/presence/server.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/presence
+[Install]
+WantedBy=multi-user.target
