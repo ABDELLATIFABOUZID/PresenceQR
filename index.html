@@ -11,25 +11,34 @@
 <aside><small>ÉCOLE NATIONALE DES SCIENCES APPLIQUÉES</small><h1>La présence<br>en un <em>scan.</em></h1>
 <p>Un espace commun pour pointer, suivre les séances et consulter votre assiduité.</p>
 <svg class="art" viewBox="0 0 400 172" fill="none"><g stroke="#56dec6" stroke-width="2"><circle cx="204" cy="115" r="108" opacity=".2"/><circle cx="204" cy="115" r="84" opacity=".4"/><path d="M6 101h388" stroke-dasharray="3 7"/></g><g transform="rotate(-10 200 90)"><rect x="144" y="34" width="116" height="150" rx="18" fill="#fafafa"/><path stroke="#102c49" stroke-width="9" d="M168 59h21v21h-21zM214 59h21v21h-21zM168 105h21v21h-21zM210 100h12v15h17m-29 8v9m24-37v8"/><path stroke="#14c5ac" stroke-width="4" d="M124 91h156"/></g><circle fill="#59ebce" cx="259" cy="125" r="26"/><path stroke="#102c49" stroke-width="5" d="M245 124l10 10 18-19"/></svg></aside>
-<form @submit.prevent="act('login',{email,password})"><small>ACCÈS AU PORTAIL</small><h2>Connexion</h2><p>{{scan[1]?'Connectez-vous pour confirmer votre présence.':'Utilisez le compte fourni par votre établissement.'}}</p>
+<form @submit.prevent="submitAccess"><small>ACCÈS AU PORTAIL</small><h2>{{registering?'Créer un compte':'Connexion'}}</h2>
+<template v-if="registering"><p>Compte étudiant · L’administration vérifiera votre demande et vous attribuera un groupe.</p>
+<label>Nom complet<input required maxlength="100" autocomplete="name" v-model="fullName" placeholder="Prénom et nom"></label></template><p v-else>{{scan[1]?'Connectez-vous pour confirmer votre présence.':'Utilisez le compte fourni par votre établissement.'}}</p>
 <label>Adresse e-mail<input required type="email" autocomplete="username" placeholder="prenom.nom@ecole.ma" v-model="email"></label>
-<label>Mot de passe<input required type="password" autocomplete="current-password" placeholder="Votre mot de passe" v-model="password"></label>
-<button :disabled="busy">Se connecter &nbsp; →</button><p class="hint">Accès oublié ? Contactez l’administration.</p></form></section>
+<label>Mot de passe<input required type="password" :autocomplete="registering?'new-password':'current-password'" :minlength="registering?12:1" maxlength="128" :placeholder="registering?'12 caractères minimum':'Votre mot de passe'" v-model="password"></label>
+<label v-if="registering">Confirmer le mot de passe<input required type="password" autocomplete="new-password" v-model="confirmation"></label>
+<button :disabled="busy">{{busy?'En cours…':registering?'Envoyer ma demande':'Se connecter →'}}</button>
+<button type="button" class="ghost" :disabled="busy" @click="switchForm">{{registering?'Retour à la connexion':'Créer un compte'}}</button><p class="hint">Accès oublié ? Contactez l’administration.</p></form></section>
 <template v-else>
 <form class="panel narrow" v-if="me.initial||tab==='Profil'" @submit.prevent="act('password',{old,password})"><small>{{me.role}} · {{me.grp}} {{me.email}}</small><h2>{{me.initial?'Remplacez votre mot de passe initial':'Mon profil'}}</h2>
 <label>Mot de passe actuel<input type="password" required v-model="old"></label><label>Nouveau mot de passe · 12 caractères minimum<input required type="password" minlength="12" v-model="password"></label><button>Changer le mot de passe</button></form>
 <template v-else-if="admin">
 <h1>{{tab}}</h1>
 <template v-if="tab==='Comptes'">
+<section v-if="!edit&&d.users.some(u=>u.role==='pending')" class="panel"><h2>Demandes d’inscription</h2>
+<p>Vérifiez l’identité de chaque étudiant avant de valider sa demande.</p>
+<div class="row" v-for="u in d.users.filter(u=>u.role==='pending')" :key="u.id"><div><b>{{u.name}}</b><p>{{u.email}}</p></div>
+<button @click="edit={...u,role:'etudiant',active:1,request:true}">Examiner</button></div></section>
 <details class="panel"><summary>Importer des comptes CSV</summary><form @submit.prevent="act('import',{csv,password:initial})"><p>nom,email,groupe,role,modules • Séparez les modules par |. Utilisez un fichier par personne pour attribuer un mot de passe distinct.</p><input type="file" accept=".csv" required @change="file"><label>Mot de passe temporaire du lot<input type="password" required minlength="12" v-model="initial"></label><button>Importer</button><p v-for="line in report">{{line}}</p></form></details>
 <form v-if="edit" class="panel" @submit.prevent="act('account',{...edit,uid:edit.id})"><h2>{{edit.name}}</h2>
-<label>Rôle<select v-model="edit.role" @change="changeRole"><option>etudiant</option><option>enseignant</option><option>admin</option></select></label>
+<p v-if="edit.request">Demande étudiante · {{edit.email}}</p><label v-else>Rôle<select v-model="edit.role" @change="changeRole"><option>etudiant</option><option>enseignant</option><option>admin</option></select></label>
 <label v-if="edit.role==='etudiant'">Groupe<select required v-model="edit.grp"><option v-for="c in d.catalog.filter(x=>x.kind==='grp')">{{c.name}}</option></select></label>
 <label v-if="edit.role==='enseignant'">Modules séparés par |<input v-model="edit.modules"></label>
-<label>Accès<select v-model="edit.active"><option :value="1">Actif</option><option :value="0">Désactivé</option></select></label>
-<button>Enregistrer</button> <button type="button" class="ghost" @click="edit=null;reset=''">Annuler</button>
-<label>Nouveau mot de passe temporaire<input type="password" v-model="reset"></label><button type="button" @click="act('reset',{uid:edit.id,password:reset})">Réinitialiser</button></form>
-<div v-else class="panel"><div class="row" v-for="u in d.users"><div><b>{{u.name}}</b><p>{{u.email}}</p></div><span>{{u.role}} · {{u.grp||u.modules}} {{u.active?'':'• Désactivé'}}</span><button v-if="u.id!==me.id" class="ghost" @click="edit={...u}">Gérer</button></div></div></template>
+<label v-if="!edit.request">Accès<select v-model="edit.active"><option :value="1">Actif</option><option :value="0">Désactivé</option></select></label>
+<button :disabled="busy">{{edit.request?'Valider le compte':'Enregistrer'}}</button>
+<button v-if="edit.request" type="button" class="ghost" @click="act('account',{uid:edit.id,role:'rejected',grp:'',modules:'',active:0})">Refuser</button> <button type="button" class="ghost" @click="edit=null;reset=''">Annuler</button>
+<template v-if="!edit.request"><label>Nouveau mot de passe temporaire<input type="password" v-model="reset"></label><button type="button" @click="act('reset',{uid:edit.id,password:reset})">Réinitialiser</button></template></form>
+<div v-else class="panel"><div class="row" v-for="u in d.users.filter(u=>u.role!=='pending'&&u.role!=='rejected')"><div><b>{{u.name}}</b><p>{{u.email}}</p></div><span>{{u.role}} · {{u.grp||u.modules}} {{u.active?'':'• Désactivé'}}</span><button v-if="u.id!==me.id" class="ghost" @click="edit={...u}">Gérer</button></div></div></template>
 <div v-if="tab==='Référentiel'" class="panel"><form @submit.prevent="act('catalog',{kind,name})"><label>Type<select v-model="kind"><option value="grp">Groupe</option><option value="module">Module</option></select></label><label>Nom<input required v-model="name"></label><button>Ajouter</button></form><p v-for="c in d.catalog">{{c.kind==='grp'?'Groupe':'Module'}} · {{c.name}}</p></div>
 <div v-if="tab==='Journal'" class="panel"><p v-if="!d.audit.length">Aucune modification.</p><details v-for="a in d.audit"><summary>{{date(a.at)}} · {{time(a.at)}} · {{a.name}} · {{a.action}} #{{a.subject}}</summary><p>Avant {{a.before}}</p><p>Après {{a.after}}</p></details></div>
 </template>

@@ -35,3 +35,9 @@ La version dans cloud utilise Firebase Hosting, Authentication et Firestore. Ell
 Pour republier sur un projet Firebase autorisé, configurer la connexion par e-mail et mot de passe, créer la base Firestore puis récupérer la configuration JSON de l'application Web dans la console Firebase. Depuis cloud, enregistrer cette configuration dans public/config.json. Les modules Firebase 11.10.0 et jsQR 1.4.0 sont déjà inclus. La commande node build.cjs régénère les écrans à partir des sources locales. Publier avec firebase deploy --only hosting,firestore:rules --project ID_DU_PROJET après avoir vérifié la destination.
 
 Pour initialiser un nouveau projet, créer un utilisateur Authentication et un document users/{uid} avec les champs name et email, role égal à admin, active égal au nombre 1, grp et modules égaux à des chaînes vides. Créer ensuite les groupes et les modules dans le référentiel. Le scanner est accessible dans Pointage avec un compte étudiant sur HTTPS. Les contrôles et les tests Node.js de la version locale ne couvrent pas tous les comportements de la variante Firebase.
+
+## Demander un compte étudiant
+
+Sur la page de connexion, choisir **Créer un compte**, saisir son nom, son adresse e-mail et un mot de passe de 12 à 128 caractères, puis confirmer le mot de passe. Le compte ne donne aucun accès aux séances tant que l’administration ne l’a pas approuvé. La version Firebase et la version locale restent indépendantes.
+
+Dans **Comptes → Demandes d’inscription → Examiner**, vérifier l’identité du demandeur auprès de l’établissement avant de sélectionner un groupe existant et de cliquer sur **Valider le compte**. Une demande peut aussi être refusée. L’application ne vérifie pas automatiquement la propriété de l’adresse e-mail et n’envoie pas de notification de validation. Sur le site de démonstration, utiliser uniquement des données fictives.

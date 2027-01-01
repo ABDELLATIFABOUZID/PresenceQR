@@ -41,7 +41,11 @@ async function me(){
      },reject)
    })
  }
- if(!profile.active){await signOut(auth);throw Error('Compte absent de la liste ou désactivé.')}
+ if(!profile.active){
+   const pending=profile.role==='pending'
+   unsubscribe?.();profile=null;clear();await signOut(auth)
+   throw Error(pending?'Inscription en attente de validation par l’administration.':'Compte absent de la liste ou désactivé.')
+ }
  return profile
 }
 async function display(s){
@@ -60,6 +64,16 @@ function writeLog(batch,u,action,subject,before,after){
  batch.set(doc(list('audit')),{actor:u.id,name:u.name,action,subject,at:now(),before:JSON.stringify(before),after:JSON.stringify(after)})
 }
 async function run(a,b){
+ if(a==='register'){
+  if(b.password.length<12||b.password.length>128)throw Error('Choisissez entre 12 et 128 caractères.')
+  await auth.authStateReady()
+  if(auth.currentUser)throw Error('Déconnectez-vous avant de créer un compte.')
+  try{
+   const {user}=await createUserWithEmailAndPassword(auth,b.email,b.password)
+   await setDoc(ref('users',user.uid),{email:user.email,name:b.name,role:'pending',grp:'',modules:'',active:0})
+   return {}
+  }finally{if(auth.currentUser)await signOut(auth)}
+ }
  if(a==='login'){
   await signInWithEmailAndPassword(auth,b.email.trim(),b.password)
   await me()
@@ -164,6 +178,7 @@ async function run(a,b){
 }
 export async function api(a,b){
  try{return await run(a,b)}catch(e){
+  if(e.code==='auth/email-already-in-use')throw Error('Adresse déjà utilisée. Contactez l’administration.')
   if(e.code?.startsWith('auth/'))throw Error('Vérifiez votre adresse et votre mot de passe. '+e.code)
   if(e.code==='permission-denied')throw Error('Action refusée. Vérifiez votre rôle et les horaires.')
   throw e

@@ -67,6 +67,21 @@ test('Recette HTTP sur base vierge',async t=>{
  for(let i=0;i<5;i++)await wrong('point',{code:'000000'},403)
  for(let i=0;i<4;i++)await wrong('point',{code:'000000'},403)
  await wrong('point',{code:'000000'},429)
+ const visitor=client(),details={email:'nouveau@example.org',name:'Nouvel étudiant',password}
+ await visitor('register',{...details,role:'admin'},403)
+ await visitor('register',{...details,password:'court'},403)
+ await visitor('register',details)
+ await visitor('register',details,403)
+ await visitor('login',details,403)
+ const pending=(await admin('state')).users.find(x=>x.email===details.email)
+ assert.equal(pending.active,0)
+ assert.equal(pending.role,'pending')
+ const approve={uid:pending.id,role:'etudiant',grp:'A',modules:'',active:1}
+ await prof('account',approve,403)
+ await admin('account',{...approve,role:'admin',grp:''},403)
+ await admin('account',approve)
+ await visitor('login',details)
+ assert.equal((await visitor('state')).me.grp,'A')
  await prof('logout');await prof('state',{},401)
 })
 if(process.env.LOAD)test('Charge de pointage',async t=>{

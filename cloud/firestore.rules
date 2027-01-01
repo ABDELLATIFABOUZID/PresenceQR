@@ -16,8 +16,16 @@ service cloud.firestore {
   function only(fields){return data().diff(resource.data).affectedKeys().hasOnly(fields);}
   match /users/{id}{
    allow read: if request.auth!=null && (uid()==id || admin() || (teacher() && resource.data.role=='etudiant'));
-   allow create: if admin() && uid()!=id && data().role in ['etudiant','enseignant','admin'];
-   allow update: if admin() && uid()!=id && only(['active','grp','modules','role']) && data().role in ['etudiant','enseignant','admin'];
+   allow create: if (request.auth!=null && uid()==id &&
+     data().keys().hasOnly(['email','name','role','grp','modules','active']) &&
+     data().email==request.auth.token.email && data().name is string && data().name.size()>0 && data().name.size()<=100 &&
+     data().role=='pending' && data().active==0 && data().grp=='' && data().modules=='')
+     || (admin() && uid()!=id && data().role in ['etudiant','enseignant','admin']);
+   allow update: if admin() && uid()!=id && only(['active','grp','modules','role']) &&
+    ((resource.data.role=='pending' && data().modules=='' &&
+      ((data().role=='etudiant' && data().active==1 && data().grp!='') ||
+       (data().role=='rejected' && data().active==0 && data().grp==''))) ||
+     (resource.data.role!='pending' && data().role in ['etudiant','enseignant','admin']));
   }
   match /catalog/{id}{
    allow read: if admin() || teacher();

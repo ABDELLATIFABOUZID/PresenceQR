@@ -62,11 +62,21 @@ function password(p){check(typeof p==='string'&&p.length>=12&&p.length<=128,'Cho
 const safe=({hash,...u})=>u
 function api(a,b,req,res){
  const now=Date.now(),key=req.headers.cookie?.match(/(?:^|; *)pq=([a-f0-9]+)/)?.[1],session=auth.get(key)
+ if(a==='register'){
+   limit('registration'+req.socket.remoteAddress,10)
+   check(Object.keys(b).every(k=>['name','email','password'].includes(k)))
+   const name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase()
+   check(name&&name.length<=100&&email.length<=254&&/^[^@\s]+@[^@\s]+[.][^@\s]+$/.test(email),'Vérifiez votre nom et votre e-mail.')
+   password(b.password)
+   check(run("INSERT OR IGNORE INTO users VALUES(NULL,?,?,'pending','','',0,?,0)",name,email,hash(b.password)).changes,'Adresse déjà utilisée. Contactez l’administration.')
+   return {}
+ }
  if(a==='login'){
    const email=String(b.email).trim().toLowerCase()
    limit('ip'+req.socket.remoteAddress,240);limit('email'+email,8)
-   const u=one('SELECT * FROM users WHERE email=? AND active=1',email)
+   const u=one('SELECT * FROM users WHERE email=?',email)
    check(u&&typeof b.password==='string'&&timingSafeEqual(Buffer.from(u.hash),Buffer.from(hash(b.password,u.hash.split(':')[0]))),'Identifiants incorrects')
+   check(u.active,u.role==='pending'?'Inscription en attente de validation par l’administration.':'Accès désactivé. Contactez l’administration.')
    const id=token()
    auth.delete(key);auth.set(id,{id:u.id,until:now+8*3600000})
    res.setHeader('Set-Cookie','pq='+id+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800')
@@ -114,7 +124,9 @@ function api(a,b,req,res){
    if(a==='reset'){password(b.password);run('update users set hash=?,initial=1 where id=?',hash(b.password),v.id)}
    else{
      check(a==='account'&&[0,1].includes(b.active))
-     assign(b.role,b.grp,b.modules)
+     if(v.role==='pending')check((b.role==='etudiant'&&b.active===1)||(b.role==='rejected'&&b.active===0&&b.grp===''&&b.modules===''))
+     if(b.role==='rejected')check(v.role==='pending')
+     else assign(b.role,b.grp,b.modules)
      run('update users set role=?,grp=?,modules=?,active=? where id=?',b.role,b.grp,b.modules,b.active,v.id)
      audit('Compte',v.id,safe(v),safe(one('select * from users where id=?',v.id)))
    }

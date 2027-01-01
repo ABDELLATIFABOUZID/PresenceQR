@@ -5,7 +5,7 @@ const scan=()=>location.hash.slice(1).split('/')
 const count=s=>s.rows.filter(r=>r.arrival).length
 const pct=(a,b)=>b?Math.round(a/b*100):0
 Vue.createApp({
- data:()=>({camera:false,d:{},email:'',password:'',old:'',error:'',info:'',tab:'',sid:0,code:'',scan:scan(),busy:false,online:true,
+ data:()=>({registering:false,fullName:'',confirmation:'',camera:false,d:{},email:'',password:'',old:'',error:'',info:'',tab:'',sid:0,code:'',scan:scan(),busy:false,online:true,
  form:{start:local(Date.now()),end:local(Date.now()+5400000),delay:10,grace:0},kind:'grp',name:'',csv:'',initial:'',report:[],edit:null,mod:'',threshold:50,min:75,reset:''}),
  computed:{
   me(){return this.d.me},
@@ -29,6 +29,16 @@ Vue.createApp({
   localTime:local,count,pct,print:()=>window.print(),
   date:t=>new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}),
   time:t=>t?new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—',
+  switchForm(){
+   this.registering=!this.registering
+   this.password=this.confirmation=this.info=this.error=''
+  },
+  submitAccess(){
+   if(!this.registering)return this.act('login',{email:this.email,password:this.password})
+   if(this.password!==this.confirmation){this.error='Les mots de passe ne correspondent pas.';return}
+   if(!this.fullName.trim()){this.error='Indiquez votre nom complet.';return}
+   return this.act('register',{name:this.fullName.trim(),email:this.email.trim().toLowerCase(),password:this.password})
+  },
   go(t){this.stopCamera();this.tab=t;this.sid=0;this.info=this.error='';this.edit=null;this.reset=''},
 
   async call(a,b){return api(a,b)},
@@ -79,6 +89,11 @@ Vue.createApp({
     this.busy=true;this.error=this.info=''
     try{
       const out=await this.call(a,b)
+      if(a==='register'){
+        this.switchForm();this.fullName=''
+        this.info='Demande envoyée. L’administration doit valider votre compte et choisir votre groupe avant votre première connexion.'
+        return
+      }
       if(a==='logout'){location.replace('/');return}
       if(a==='create'){this.tab='Séances';this.sid=out.id}
       if(a==='point'){this.clearScan();this.code=''}
@@ -89,7 +104,7 @@ Vue.createApp({
       this.info=out.message||(['login','open','close','create'].includes(a)?'':'Modification enregistrée')
       await this.refresh()
     }catch(e){this.error=e.message}
-    finally{this.password=this.old='';this.busy=false}
+    finally{this.confirmation=this.password=this.old='';this.busy=false}
   },
   clearScan(){history.replaceState(null,'','/');this.scan=['']},
   select(id){this.sid=id;this.info=this.error='';this.refresh()},
